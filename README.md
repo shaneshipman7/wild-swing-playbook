@@ -3,6 +3,8 @@
 
 **Automated daily/45-minute trading playbook data from Wild Swing Trades blog.**
 
+https://shaneshipman7.github.io/wild-swing-playbook/
+
 ### ⚠️ IMPORTANT DISCLAIMERS
 - **Experimental only** — Accuracy is **not guaranteed**.
 - Data is automatically scraped and processed; prices may be delayed or use last-known values outside market hours.
