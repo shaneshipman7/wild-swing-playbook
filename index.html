@@ -3,387 +3,244 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wild Swing Playbook • Dashboard</title>
+    <title>Wild Swing • Playbook Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
-        
-        :root {
-            --bg: #0f172a;
-        }
-        
-        body {
-            font-family: 'Inter', system_ui, sans-serif;
-        }
-        
-        .font-display {
-            font-family: 'Space Grotesk', 'Inter', sans-serif;
-            font-weight: 600;
-        }
-
-        .trading-table {
-            border-collapse: separate;
-            border-spacing: 0;
-        }
-        
-        .trading-table th {
-            background-color: #1e2937;
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            cursor: pointer;
-            user-select: none;
-        }
-        
-        .trading-table th:hover {
-            background-color: #334155;
-        }
-        
-        .trading-table td, .trading-table th {
-            padding: 10px 14px;
-            border-bottom: 1px solid #334155;
-        }
-        
-        .trading-table tr:hover {
-            background-color: #1e2937;
-        }
-        
-        .section-card {
-            background-color: #1e2937;
-            border: 1px solid #334155;
-        }
-        
-        .status-dot {
-            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-        }
+        body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .trading-table th { position: sticky; top: 0; background: #1e2937; z-index: 10; }
+        .section { background-color: #1e2937; border: 1px solid #334155; }
+        .metric { background-color: #0f172a; }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-200">
-    <div class="max-w-7xl mx-auto px-4 py-6">
+    <div class="max-w-screen-xl mx-auto p-4">
         <!-- Header -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+        <div class="flex justify-between items-center mb-6">
             <div>
-                <h1 class="text-3xl font-display tracking-tight">Wild Swing Playbook</h1>
-                <p class="text-slate-400 text-sm">Automated trading setups from the blog • Updated every \~45 min during market hours</p>
+                <h1 class="text-3xl font-semibold tracking-tight">Wild Swing Playbook</h1>
+                <p class="text-slate-400 text-sm">Live dashboard • Data from repo</p>
             </div>
-            <div class="flex items-center gap-3">
-                <div id="status-badge" 
-                     class="px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 bg-slate-800 border border-slate-700">
-                    <div class="w-2 h-2 bg-emerald-400 rounded-full status-dot"></div>
-                    <span id="status-text">Ready</span>
-                </div>
-                <button onclick="loadPlaybook()" 
-                        class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-sm font-medium flex items-center gap-2 transition-colors">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.058 11H1M12 3v2m0 16v2m9-9H15m-6 0a8.001 8.001 0 01-1.547-1.547" />
-                    </svg>
-                    <span>Refresh</span>
-                </button>
+            <button onclick="loadPlaybook()" 
+                    class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-2xl text-sm font-semibold flex items-center gap-2">
+                <span>Refresh</span>
+            </button>
+        </div>
+
+        <!-- Summary Strip -->
+        <div id="summary-strip" class="hidden grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+            <div class="section rounded-2xl p-4">
+                <div class="text-xs text-slate-400">TOTAL SETUPS</div>
+                <div id="metric-total" class="text-3xl font-semibold mt-1">--</div>
+            </div>
+            <div class="section rounded-2xl p-4">
+                <div class="text-xs text-slate-400">UNIQUE TICKERS</div>
+                <div id="metric-tickers" class="text-3xl font-semibold mt-1">--</div>
+            </div>
+            <div class="section rounded-2xl p-4">
+                <div class="text-xs text-slate-400">OPEN / IN PLAY</div>
+                <div id="metric-open" class="text-3xl font-semibold mt-1 text-amber-400">--</div>
+            </div>
+            <div class="section rounded-2xl p-4">
+                <div class="text-xs text-slate-400">LAST UPDATED</div>
+                <div id="metric-date" class="text-xl font-semibold mt-1">--</div>
             </div>
         </div>
 
         <!-- Controls -->
-        <div class="section-card rounded-2xl p-4 mb-6">
-            <div class="flex flex-col sm:flex-row gap-3 items-end">
-                <div class="flex-1">
-                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Playbook Date</label>
-                    <input type="date" id="date-input" 
-                           class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
-                </div>
-                <button onclick="loadPlaybook()" 
-                        class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 transition-colors rounded-xl font-semibold text-sm">
-                    Load Playbook
-                </button>
-            </div>
+        <div class="flex flex-col sm:flex-row gap-3 mb-4">
+            <input type="date" id="date-input" class="bg-slate-900 border border-slate-700 rounded-2xl px-4 py-2 text-sm w-full sm:w-auto">
+            <button onclick="loadPlaybook()" 
+                    class="px-6 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-2xl text-sm font-medium">
+                Load Date
+            </button>
         </div>
 
-        <!-- Main Content -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Table -->
+        <div class="section rounded-3xl overflow-hidden mb-6">
+            <div class="p-3 border-b border-slate-700 flex items-center justify-between bg-slate-900">
+                <div class="font-semibold px-2">Playbook Details</div>
+                <input type="text" id="search-input" placeholder="Filter..." 
+                       onkeyup="filterTable()" 
+                       class="bg-slate-950 border border-slate-700 rounded-2xl px-4 py-1.5 text-sm w-64">
+            </div>
             
-            <!-- Playbook Table -->
-            <div class="lg:col-span-2">
-                <div class="flex items-center justify-between mb-3 px-1">
-                    <div>
-                        <h2 class="font-semibold text-lg">Master Playbook</h2>
-                        <p id="table-subtitle" class="text-xs text-slate-400"></p>
-                    </div>
-                    <div class="flex gap-2">
-                        <button onclick="downloadCSV()" 
-                                class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center gap-1.5">
-                            <span>Download CSV</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="section-card rounded-2xl overflow-hidden">
-                    <!-- Search -->
-                    <div class="p-3 border-b border-slate-700 bg-slate-900">
-                        <input type="text" id="search-input" placeholder="Filter by ticker, setup, notes..." 
-                               onkeyup="filterTable()"
-                               class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-4 py-2 text-sm placeholder:text-slate-500">
-                    </div>
-                    
-                    <div class="overflow-auto max-h-[520px]">
-                        <table id="playbook-table" class="trading-table w-full text-sm">
-                            <thead>
-                                <tr id="table-head"></tr>
-                            </thead>
-                            <tbody id="table-body" class="divide-y divide-slate-700"></tbody>
-                        </table>
-                    </div>
-                    
-                    <div id="table-empty" class="hidden p-8 text-center text-slate-400 text-sm">
-                        No data loaded yet. Select a date and click Load Playbook.
-                    </div>
-                </div>
+            <div class="overflow-auto max-h-[520px]">
+                <table class="trading-table w-full text-sm">
+                    <thead id="table-head" class="text-xs text-slate-300"></thead>
+                    <tbody id="table-body" class="divide-y divide-slate-700"></tbody>
+                </table>
             </div>
-
-            <!-- Watchlist Sidebar -->
-            <div class="lg:col-span-1">
-                <div class="flex items-center justify-between mb-3 px-1">
-                    <h2 class="font-semibold text-lg">TradingView Watchlist</h2>
-                    <button onclick="downloadWatchlist()" 
-                            class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center gap-1.5">
-                        <span>Download .txt</span>
-                    </button>
-                </div>
-
-                <div class="section-card rounded-2xl p-4 h-full min-h-[320px]">
-                    <pre id="watchlist-content" 
-                         class="text-xs font-mono whitespace-pre-wrap text-emerald-300/90 bg-slate-950 p-3 rounded-xl border border-slate-800 max-h-[420px] overflow-auto"></pre>
-                    
-                    <div id="watchlist-empty" class="text-center text-slate-400 text-sm py-8">
-                        Watchlist will appear here after loading a playbook.
-                    </div>
-                </div>
+            
+            <div id="empty-state" class="hidden p-8 text-center text-slate-400">
+                No data for this date. Try another date or check that the file exists in the repo.
             </div>
         </div>
 
-        <!-- Footer / Disclaimers -->
-        <div class="mt-8 text-[10px] text-slate-500 leading-relaxed px-1">
-            <p><strong>Experimental tool only.</strong> Data is scraped from the Wild Swing Trades blog and may be delayed or incomplete. 
-            Not financial advice. Past performance is not indicative of future results. Use at your own risk.</p>
-            <p class="mt-1">Generated files live in the repository root. This dashboard is for personal/educational use.</p>
+        <!-- Watchlist -->
+        <div class="section rounded-3xl p-4 mb-6">
+            <div class="flex justify-between items-center mb-3">
+                <div class="font-semibold">TradingView Watchlist</div>
+                <button onclick="downloadWatchlist()" class="text-xs px-4 py-1.5 bg-slate-800 rounded-2xl border border-slate-700">Download .txt</button>
+            </div>
+            <pre id="watchlist" class="text-emerald-300/90 text-xs font-mono bg-slate-950 p-4 rounded-2xl whitespace-pre-wrap max-h-64 overflow-auto"></pre>
+        </div>
+
+        <div class="text-[10px] text-slate-500 px-2">
+            Experimental • Not financial advice • Data may be delayed
         </div>
     </div>
 
     <script>
-        // Tailwind script
-        function initializeTailwind() {
-            document.documentElement.style.setProperty('--accent', '#10b981');
-        }
-
         let currentData = [];
-        let currentFilename = '';
 
-        function setStatus(message, type = 'success') {
-            const badge = document.getElementById('status-badge');
-            const text = document.getElementById('status-text');
-            
-            text.textContent = message;
-            
-            if (type === 'error') {
-                badge.className = 'px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 bg-red-900/30 border border-red-700 text-red-400';
-            } else if (type === 'loading') {
-                badge.className = 'px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 bg-amber-900/30 border border-amber-700 text-amber-400';
-            } else {
-                badge.className = 'px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 bg-emerald-900/30 border border-emerald-700 text-emerald-400';
-            }
-        }
-
-        function getTodayDate() {
-            const date = new Date();
-            return date.toLocaleDateString('en-CA'); // YYYY-MM-DD
+        function getToday() {
+            return new Date().toLocaleDateString('en-CA');
         }
 
         async function loadPlaybook() {
-            const dateInput = document.getElementById('date-input').value;
-            if (!dateInput) {
-                alert("Please select a date");
-                return;
-            }
+            const date = document.getElementById('date-input').value || getToday();
+            document.getElementById('date-input').value = date;
 
-            const csvUrl = `https://raw.githubusercontent.com/shaneshipman7/wild-swing-playbook/main/Master_Playbook_Database_${dateInput}.csv`;
-            const txtUrl = `https://raw.githubusercontent.com/shaneshipman7/wild-swing-playbook/main/Playbook_Watchlist_Import_${dateInput}.txt`;
+            const csvUrl = `https://raw.githubusercontent.com/shaneshipman7/wild-swing-playbook/main/Master_Playbook_Database_${date}.csv`;
+            const txtUrl = `https://raw.githubusercontent.com/shaneshipman7/wild-swing-playbook/main/Playbook_Watchlist_Import_${date}.txt`;
 
-            setStatus('Loading...', 'loading');
-            document.getElementById('table-empty').classList.add('hidden');
+            setStatus("Loading...");
+            document.getElementById('empty-state').classList.add('hidden');
             document.getElementById('table-body').innerHTML = '';
             document.getElementById('table-head').innerHTML = '';
-            document.getElementById('watchlist-content').textContent = '';
-            document.getElementById('watchlist-empty').classList.remove('hidden');
+            document.getElementById('watchlist').textContent = '';
+            document.getElementById('summary-strip').classList.add('hidden');
 
             try {
-                // Load CSV
-                const csvResponse = await fetch(csvUrl);
-                if (!csvResponse.ok) throw new Error(`CSV not found for ${dateInput}`);
+                const res = await fetch(csvUrl);
+                if (!res.ok) throw new Error("File not found");
 
-                const csvText = await csvResponse.text();
-                
-                Papa.parse(csvText, {
+                const text = await res.text();
+
+                Papa.parse(text, {
                     header: true,
                     skipEmptyLines: true,
-                    complete: function(results) {
+                    complete: (results) => {
                         currentData = results.data;
-                        currentFilename = `Master_Playbook_Database_${dateInput}.csv`;
-                        
                         renderTable(results.data, results.meta.fields);
-                        document.getElementById('table-subtitle').textContent = `${results.data.length} setups • ${dateInput}`;
-                        
-                        setStatus('Loaded', 'success');
+                        updateSummary(results.data);
+                        document.getElementById('summary-strip').classList.remove('hidden');
+                        setStatus("Loaded");
                     }
                 });
 
-                // Load Watchlist
+                // Watchlist
                 try {
-                    const txtResponse = await fetch(txtUrl);
-                    if (txtResponse.ok) {
-                        const txtContent = await txtResponse.text();
-                        document.getElementById('watchlist-content').textContent = txtContent.trim();
-                        document.getElementById('watchlist-empty').classList.add('hidden');
+                    const txtRes = await fetch(txtUrl);
+                    if (txtRes.ok) {
+                        document.getElementById('watchlist').textContent = await txtRes.text();
                     }
-                } catch (e) {
-                    console.log('No watchlist file for this date');
-                }
+                } catch(e){}
 
-            } catch (error) {
-                console.error(error);
-                setStatus('Error loading data', 'error');
-                document.getElementById('table-empty').classList.remove('hidden');
-                document.getElementById('table-empty').innerHTML = `
-                    <div class="text-red-400">Failed to load playbook for ${dateInput}</div>
-                    <div class="text-xs mt-1 text-slate-400">Make sure the date has a generated file in the repo.</div>
-                `;
+            } catch (err) {
+                console.error(err);
+                document.getElementById('empty-state').classList.remove('hidden');
+                setStatus("Error - check date or console", true);
             }
+        }
+
+        function updateSummary(data) {
+            if (!data.length) return;
+
+            document.getElementById('metric-total').textContent = data.length;
+            document.getElementById('metric-tickers').textContent = new Set(data.map(r => r.Ticker || r.ticker || r.Symbol)).size;
+
+            // Try to find "open / in play" rows
+            const openKeywords = ['open', 'triggered', 'in play', 'active'];
+            let openCount = 0;
+            data.forEach(row => {
+                const status = (row.Status || row.status || row.State || '').toLowerCase();
+                if (openKeywords.some(k => status.includes(k))) openCount++;
+            });
+            document.getElementById('metric-open').textContent = openCount || '--';
+
+            document.getElementById('metric-date').textContent = document.getElementById('date-input').value;
         }
 
         function renderTable(data, columns) {
             const thead = document.getElementById('table-head');
             const tbody = document.getElementById('table-body');
-            
             thead.innerHTML = '';
             tbody.innerHTML = '';
 
-            // Create header row
             const headerRow = document.createElement('tr');
-            columns.forEach((col, index) => {
+            columns.forEach((col, i) => {
                 const th = document.createElement('th');
-                th.className = 'text-left text-xs font-semibold text-slate-300 px-4 py-3 whitespace-nowrap';
-                th.innerHTML = `${col} <span class="sort-arrow text-slate-500">↕</span>`;
-                th.onclick = () => sortTable(index);
+                th.className = 'px-4 py-3 text-left text-xs font-semibold cursor-pointer select-none';
+                th.innerHTML = col + ' <span class="text-slate-500">↕</span>';
+                th.onclick = () => sortTable(i);
                 headerRow.appendChild(th);
             });
             thead.appendChild(headerRow);
 
-            // Create data rows
             data.forEach(row => {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-800';
-                
                 columns.forEach(col => {
                     const td = document.createElement('td');
-                    td.className = 'text-sm px-4 py-2.5 text-slate-200 whitespace-nowrap';
-                    td.textContent = row[col] || '';
+                    td.className = 'px-4 py-2.5 text-sm whitespace-nowrap';
+                    const val = row[col] || '';
+                    td.textContent = val;
+
+                    // Highlight important columns
+                    if (['Ticker','Symbol','ticker'].includes(col)) td.className += ' font-semibold text-emerald-400';
+                    if (['Odds','Probability','Prob','Edge'].includes(col)) td.className += ' text-amber-400 font-medium';
+                    if (['Status','State','Stage'].includes(col) && val.toLowerCase().includes('open')) td.className += ' text-emerald-400';
+
                     tr.appendChild(td);
                 });
-                
                 tbody.appendChild(tr);
             });
         }
 
-        let currentSortColumn = -1;
-        let sortDirection = 1;
-
-        function sortTable(columnIndex) {
+        let sortDir = 1;
+        function sortTable(colIndex) {
             const tbody = document.getElementById('table-body');
-            const rows = Array.from(tbody.querySelectorAll('tr'));
-            
-            rows.sort((a, b) => {
-                const aVal = a.cells[columnIndex].textContent.trim();
-                const bVal = b.cells[columnIndex].textContent.trim();
-                
-                // Try numeric sort first
-                const numA = parseFloat(aVal);
-                const numB = parseFloat(bVal);
-                
-                if (!isNaN(numA) && !isNaN(numB)) {
-                    return (numA - numB) * sortDirection;
-                }
-                
-                return aVal.localeCompare(bVal) * sortDirection;
+            const rows = Array.from(tbody.rows);
+            rows.sort((a,b) => {
+                const aVal = a.cells[colIndex].textContent;
+                const bVal = b.cells[colIndex].textContent;
+                return aVal.localeCompare(bVal, undefined, {numeric:true}) * sortDir;
             });
-            
-            // Re-append sorted rows
-            rows.forEach(row => tbody.appendChild(row));
-            
-            // Toggle direction
-            sortDirection = -sortDirection;
+            rows.forEach(r => tbody.appendChild(r));
+            sortDir = -sortDir;
         }
 
         function filterTable() {
-            const searchTerm = document.getElementById('search-input').value.toLowerCase();
-            const tbody = document.getElementById('table-body');
-            const rows = tbody.querySelectorAll('tr');
-            
-            rows.forEach(row => {
-                const text = row.textContent.toLowerCase();
-                row.style.display = text.includes(searchTerm) ? '' : 'none';
+            const term = document.getElementById('search-input').value.toLowerCase();
+            document.querySelectorAll('#table-body tr').forEach(row => {
+                row.style.display = row.textContent.toLowerCase().includes(term) ? '' : 'none';
             });
-        }
-
-        function downloadCSV() {
-            if (!currentData.length) {
-                alert("No data loaded yet");
-                return;
-            }
-            
-            const csv = Papa.unparse(currentData);
-            const blob = new Blob([csv], { type: 'text/csv' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = currentFilename || 'playbook.csv';
-            a.click();
         }
 
         function downloadWatchlist() {
-            const content = document.getElementById('watchlist-content').textContent;
-            if (!content.trim()) {
-                alert("No watchlist loaded for this date");
-                return;
-            }
-            
-            const blob = new Blob([content], { type: 'text/plain' });
-            const url = URL.createObjectURL(blob);
+            const content = document.getElementById('watchlist').textContent;
+            if (!content) return alert("No watchlist loaded");
             const a = document.createElement('a');
-            a.href = url;
-            a.download = document.getElementById('date-input').value 
-                ? `Playbook_Watchlist_Import_${document.getElementById('date-input').value}.txt`
-                : 'watchlist.txt';
+            a.href = URL.createObjectURL(new Blob([content], {type:'text/plain'}));
+            a.download = 'watchlist.txt';
             a.click();
         }
 
-        // Initialize everything
+        function setStatus(msg, isError = false) {
+            // You can expand this later if you want a visible status badge
+            console.log(msg);
+        }
+
         function init() {
-            initializeTailwind();
-            
-            // Set default date to today
-            const today = getTodayDate();
+            const today = getToday();
             document.getElementById('date-input').value = today;
             
-            // Auto-load today's playbook
+            // Auto load today's data
             setTimeout(() => {
                 loadPlaybook();
-            }, 600);
-            
-            // Keyboard support
-            document.getElementById('date-input').addEventListener('keydown', function(e) {
-                if (e.key === 'Enter') loadPlaybook();
-            });
-            
-            // Initial status
-            setStatus('Ready');
+            }, 800);
         }
 
         window.onload = init;
