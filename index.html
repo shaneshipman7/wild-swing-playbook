@@ -3,255 +3,230 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wild Swing Playbook • Live View</title>
+    <title>Wild Swing • Playbook</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
     <style>
-        body { font-family: system-ui, -apple-system, sans-serif; }
-        .section { background-color: #1e2937; border: 1px solid #334155; }
-        .trading-table th { position: sticky; top: 0; background: #1e2937; z-index: 20; }
-        .metric-card { background-color: #0f172a; }
-        .status-triggered { color: #fbbf24; font-weight: 600; }
+        body { font-family: system-ui, sans-serif; }
+        .section { background: #1e2937; border: 1px solid #334155; }
+        .trading-table th { position: sticky; top: 0; background: #1e2937; z-index: 10; }
         .status-inplay { color: #34d399; font-weight: 600; }
+        .status-triggered { color: #fbbf24; font-weight: 600; }
         .status-hit { color: #22c55e; font-weight: 600; }
         .status-stopped { color: #f87171; font-weight: 600; }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-200">
     <div class="max-w-screen-2xl mx-auto p-4">
-        <!-- Header -->
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
+        <div class="flex justify-between items-center mb-6">
             <div>
-                <h1 class="text-3xl font-semibold tracking-tight">Wild Swing Playbook</h1>
-                <p class="text-slate-400">Entry • Exits • Odds • Status • Live View</p>
+                <h1 class="text-3xl font-semibold">Wild Swing Playbook</h1>
+                <p class="text-slate-400 text-sm">Entry • Exits • Status • Current Market</p>
             </div>
             <div class="flex gap-2">
-                <button onclick="loadPlaybook()" 
-                        class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 rounded-2xl text-sm font-semibold">Refresh</button>
+                <button onclick="loadPlaybook()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-2xl text-sm font-semibold">Load / Refresh</button>
+                <button onclick="refreshLivePrices()" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 rounded-2xl text-sm font-semibold border border-slate-600">Refresh Live Prices</button>
             </div>
         </div>
 
-        <!-- Summary Cards -->
+        <!-- Summary -->
         <div id="summary" class="hidden grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
-            <div class="metric-card rounded-2xl p-4">
-                <div class="text-xs text-slate-400">TOTAL SETUPS</div>
-                <div id="sum-total" class="text-4xl font-semibold mt-1">--</div>
-            </div>
-            <div class="metric-card rounded-2xl p-4">
-                <div class="text-xs text-slate-400">IN PLAY / TRIGGERED</div>
-                <div id="sum-inplay" class="text-4xl font-semibold mt-1 text-amber-400">--</div>
-            </div>
-            <div class="metric-card rounded-2xl p-4">
-                <div class="text-xs text-slate-400">AVG R:R (if available)</div>
-                <div id="sum-rr" class="text-4xl font-semibold mt-1">--</div>
-            </div>
-            <div class="metric-card rounded-2xl p-4">
-                <div class="text-xs text-slate-400">UNIQUE TICKERS</div>
-                <div id="sum-tickers" class="text-4xl font-semibold mt-1">--</div>
-            </div>
-            <div class="metric-card rounded-2xl p-4">
-                <div class="text-xs text-slate-400">DATE</div>
-                <div id="sum-date" class="text-2xl font-semibold mt-1">--</div>
-            </div>
+            <div class="section rounded-2xl p-4"><div class="text-xs text-slate-400">SETUPS</div><div id="s-total" class="text-3xl font-semibold mt-1">--</div></div>
+            <div class="section rounded-2xl p-4"><div class="text-xs text-slate-400">IN PLAY</div><div id="s-inplay" class="text-3xl font-semibold mt-1 text-amber-400">--</div></div>
+            <div class="section rounded-2xl p-4"><div class="text-xs text-slate-400">AVG R:R</div><div id="s-rr" class="text-3xl font-semibold mt-1">--</div></div>
+            <div class="section rounded-2xl p-4"><div class="text-xs text-slate-400">TICKERS</div><div id="s-tickers" class="text-3xl font-semibold mt-1">--</div></div>
+            <div class="section rounded-2xl p-4"><div class="text-xs text-slate-400">DATE</div><div id="s-date" class="text-2xl font-semibold mt-1">--</div></div>
         </div>
 
-        <!-- Date + Search -->
-        <div class="flex flex-col sm:flex-row gap-3 mb-4">
-            <input type="date" id="date-input" class="bg-slate-900 border border-slate-700 rounded-2xl px-4 py-2 text-sm w-full sm:w-52">
-            <input type="text" id="search" placeholder="Filter by ticker, setup, status..." 
-                   onkeyup="filterTable()" class="flex-1 bg-slate-900 border border-slate-700 rounded-2xl px-4 py-2 text-sm">
+        <div class="flex gap-3 mb-4">
+            <input type="date" id="date" class="bg-slate-900 border border-slate-700 rounded-2xl px-4 py-2 text-sm w-52">
+            <input type="text" id="search" placeholder="Filter..." onkeyup="filterTable()" class="flex-1 bg-slate-900 border border-slate-700 rounded-2xl px-4 py-2 text-sm">
         </div>
 
-        <!-- Main Table -->
-        <div class="section rounded-3xl overflow-hidden mb-6">
-            <div class="overflow-auto max-h-[580px]">
+        <div class="section rounded-3xl overflow-hidden">
+            <div class="overflow-auto max-h-[620px]">
                 <table class="trading-table w-full text-sm">
-                    <thead id="thead" class="text-xs text-slate-300"></thead>
-                    <tbody id="tbody" class="divide-y divide-slate-700"></tbody>
+                    <thead id="head" class="text-xs text-slate-300"></thead>
+                    <tbody id="body" class="divide-y divide-slate-700"></tbody>
                 </table>
             </div>
-            <div id="empty" class="hidden p-8 text-center text-slate-400">No data for this date.</div>
         </div>
 
-        <!-- Watchlist -->
-        <div class="section rounded-3xl p-4">
-            <div class="flex justify-between mb-2">
-                <div class="font-semibold">TradingView Watchlist</div>
-                <button onclick="downloadWatchlist()" class="text-xs px-4 py-1 bg-slate-800 rounded-xl border border-slate-700">Download .txt</button>
-            </div>
-            <pre id="watchlist-content" class="text-emerald-300/90 text-xs font-mono bg-slate-950 p-4 rounded-2xl max-h-48 overflow-auto whitespace-pre-wrap"></pre>
-        </div>
+        <div class="mt-6 text-[10px] text-slate-500">Experimental • Data from repo • Live prices are best-effort</div>
     </div>
 
     <script>
-        let currentRows = [];
+        let rows = [];
+        let columns = [];
 
-        function getTodayDate() {
-            return new Date().toLocaleDateString('en-CA');
-        }
+        function getToday() { return new Date().toLocaleDateString('en-CA'); }
 
         async function loadPlaybook() {
-            const date = document.getElementById('date-input').value || getTodayDate();
-            document.getElementById('date-input').value = date;
+            const date = document.getElementById('date').value || getToday();
+            document.getElementById('date').value = date;
 
-            const csvUrl = `https://raw.githubusercontent.com/shaneshipman7/wild-swing-playbook/main/Master_Playbook_Database_${date}.csv`;
-            const txtUrl = `https://raw.githubusercontent.com/shaneshipman7/wild-swing-playbook/main/Playbook_Watchlist_Import_${date}.txt`;
-
-            document.getElementById('empty').classList.add('hidden');
-            document.getElementById('tbody').innerHTML = '';
-            document.getElementById('thead').innerHTML = '';
+            const url = `https://raw.githubusercontent.com/shaneshipman7/wild-swing-playbook/main/Master_Playbook_Database_${date}.csv`;
+            document.getElementById('body').innerHTML = '';
+            document.getElementById('head').innerHTML = '';
             document.getElementById('summary').classList.add('hidden');
-            document.getElementById('watchlist-content').textContent = '';
 
             try {
-                const res = await fetch(csvUrl);
-                if (!res.ok) throw new Error("CSV not found");
-
+                const res = await fetch(url);
+                if (!res.ok) throw new Error("File not found");
                 const text = await res.text();
+
                 Papa.parse(text, {
                     header: true,
                     skipEmptyLines: true,
                     complete: (results) => {
-                        currentRows = results.data;
-                        renderSmartTable(results.data, results.meta.fields);
-                        updateSmartSummary(results.data);
+                        rows = results.data;
+                        columns = results.meta.fields;
+                        renderTable();
+                        updateSummary();
                         document.getElementById('summary').classList.remove('hidden');
                     }
                 });
-
-                // Watchlist
-                try {
-                    const txtRes = await fetch(txtUrl);
-                    if (txtRes.ok) document.getElementById('watchlist-content').textContent = await txtRes.text();
-                } catch(e){}
             } catch (e) {
-                document.getElementById('empty').classList.remove('hidden');
-                console.error(e);
+                alert("Could not load playbook for that date. Check the repo has the file.");
             }
         }
 
-        function renderSmartTable(data, columns) {
-            const thead = document.getElementById('thead');
-            const tbody = document.getElementById('tbody');
-            thead.innerHTML = '';
-            tbody.innerHTML = '';
+        function renderTable() {
+            const head = document.getElementById('head');
+            const body = document.getElementById('body');
+            head.innerHTML = '';
+            body.innerHTML = '';
 
-            // Header
-            const trHead = document.createElement('tr');
-            columns.forEach((col, idx) => {
+            const trh = document.createElement('tr');
+            columns.forEach((col, i) => {
                 const th = document.createElement('th');
-                th.className = 'px-4 py-3 text-left font-semibold cursor-pointer';
-                th.innerHTML = col + ' <span class="text-slate-500 text-xs">↕</span>';
-                th.onclick = () => sortBy(idx);
-                trHead.appendChild(th);
+                th.className = 'px-4 py-3 text-left cursor-pointer';
+                th.innerHTML = col + ' <span class="text-slate-500">↕</span>';
+                th.onclick = () => sortTable(i);
+                trh.appendChild(th);
             });
-            thead.appendChild(trHead);
+            head.appendChild(trh);
 
-            // Rows
-            data.forEach(row => {
+            rows.forEach((row, rowIndex) => {
                 const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-800';
-
+                tr.dataset.rowIndex = rowIndex;
                 columns.forEach(col => {
                     const td = document.createElement('td');
-                    td.className = 'px-4 py-2.5 text-sm whitespace-nowrap';
-                    let val = row[col] || '';
-
-                    // Highlight important columns
-                    const lowerCol = col.toLowerCase();
-                    if (['ticker','symbol'].includes(lowerCol)) {
-                        td.className += ' font-bold text-emerald-400';
-                    }
-                    if (lowerCol.includes('entry') || lowerCol.includes('stop') || lowerCol.includes('target') || lowerCol.includes('exit')) {
-                        td.className += ' font-medium text-sky-300';
-                    }
-                    if (lowerCol.includes('odd') || lowerCol.includes('prob') || lowerCol.includes('edge')) {
-                        td.className += ' font-semibold text-amber-400';
-                    }
-                    if (lowerCol.includes('status') || lowerCol.includes('stage') || lowerCol.includes('state')) {
-                        const status = val.toLowerCase();
-                        if (status.includes('trigger') || status.includes('in play') || status.includes('active')) td.className += ' status-inplay';
-                        else if (status.includes('hit') || status.includes('target')) td.className += ' status-hit';
-                        else if (status.includes('stop')) td.className += ' status-stopped';
-                        else if (status.includes('trigger')) td.className += ' status-triggered';
-                    }
-
+                    td.className = 'px-4 py-2 text-sm whitespace-nowrap';
+                    const val = row[col] || '';
                     td.textContent = val;
+
+                    const lc = col.toLowerCase();
+                    if (['ticker','symbol'].includes(lc)) td.className += ' font-bold text-emerald-400';
+                    if (lc.includes('entry') || lc.includes('stop') || lc.includes('target')) td.className += ' text-sky-300';
+                    if (lc.includes('odd') || lc.includes('prob')) td.className += ' text-amber-400 font-semibold';
+                    if (lc.includes('status') || lc.includes('stage')) {
+                        const s = val.toLowerCase();
+                        if (s.includes('in play') || s.includes('active')) td.className += ' status-inplay';
+                        else if (s.includes('trigger')) td.className += ' status-triggered';
+                        else if (s.includes('hit') || s.includes('target')) td.className += ' status-hit';
+                        else if (s.includes('stop')) td.className += ' status-stopped';
+                    }
                     tr.appendChild(td);
                 });
-                tbody.appendChild(tr);
+                body.appendChild(tr);
             });
         }
 
-        function updateSmartSummary(data) {
-            if (!data.length) return;
+        function updateSummary() {
+            document.getElementById('s-total').textContent = rows.length;
+            document.getElementById('s-tickers').textContent = new Set(rows.map(r => r.Ticker || r.Symbol)).size;
+            document.getElementById('s-date').textContent = document.getElementById('date').value;
 
-            document.getElementById('sum-total').textContent = data.length;
-            document.getElementById('sum-tickers').textContent = new Set(data.map(r => r.Ticker || r.Symbol || r.ticker)).size;
-            document.getElementById('sum-date').textContent = document.getElementById('date-input').value;
-
-            // Count in-play / triggered
             let inPlay = 0;
-            data.forEach(r => {
-                const s = (r.Status || r.status || r.Stage || r.State || '').toLowerCase();
-                if (s.includes('trigger') || s.includes('in play') || s.includes('active')) inPlay++;
+            rows.forEach(r => {
+                const s = (r.Status || r.status || '').toLowerCase();
+                if (s.includes('in play') || s.includes('trigger') || s.includes('active')) inPlay++;
             });
-            document.getElementById('sum-inplay').textContent = inPlay || '--';
+            document.getElementById('s-inplay').textContent = inPlay || '--';
 
-            // Try to calculate average R:R if columns exist
-            let rrValues = [];
-            data.forEach(r => {
-                const entry = parseFloat(r.Entry || r.entry);
-                const stop = parseFloat(r.Stop || r.stop || r['Stop Loss']);
-                const target = parseFloat(r.Target || r.target || r['Target 1']);
-                if (entry && stop && target) {
-                    const risk = Math.abs(entry - stop);
-                    const reward = Math.abs(target - entry);
-                    if (risk > 0) rrValues.push(reward / risk);
-                }
+            // Simple avg R:R if possible
+            let rrs = [];
+            rows.forEach(r => {
+                const e = parseFloat(r.Entry || r.entry);
+                const s = parseFloat(r.Stop || r.stop);
+                const t = parseFloat(r.Target || r.target);
+                if (e && s && t) rrs.push(Math.abs(t - e) / Math.abs(e - s));
             });
-            const avgRR = rrValues.length ? (rrValues.reduce((a,b)=>a+b,0) / rrValues.length).toFixed(2) : '--';
-            document.getElementById('sum-rr').textContent = avgRR;
+            document.getElementById('s-rr').textContent = rrs.length ? (rrs.reduce((a,b)=>a+b)/rrs.length).toFixed(2) : '--';
         }
 
-        let sortDirection = 1;
-        function sortBy(colIndex) {
-            const tbody = document.getElementById('tbody');
-            const rows = Array.from(tbody.rows);
-            rows.sort((a, b) => {
-                const aText = a.cells[colIndex].textContent.trim();
-                const bText = b.cells[colIndex].textContent.trim();
-                const numA = parseFloat(aText);
-                const numB = parseFloat(bText);
-                if (!isNaN(numA) && !isNaN(numB)) return (numA - numB) * sortDirection;
-                return aText.localeCompare(bText) * sortDirection;
+        let sortDir = 1;
+        function sortTable(idx) {
+            const tbody = document.getElementById('body');
+            const arr = Array.from(tbody.rows);
+            arr.sort((a,b) => {
+                const va = a.cells[idx].textContent;
+                const vb = b.cells[idx].textContent;
+                const na = parseFloat(va), nb = parseFloat(vb);
+                if (!isNaN(na) && !isNaN(nb)) return (na-nb)*sortDir;
+                return va.localeCompare(vb)*sortDir;
             });
-            rows.forEach(row => tbody.appendChild(row));
-            sortDirection = -sortDirection;
+            arr.forEach(r => tbody.appendChild(r));
+            sortDir = -sortDir;
         }
 
         function filterTable() {
             const term = document.getElementById('search').value.toLowerCase();
-            document.querySelectorAll('#tbody tr').forEach(row => {
-                row.style.display = row.textContent.toLowerCase().includes(term) ? '' : 'none';
+            document.querySelectorAll('#body tr').forEach(r => {
+                r.style.display = r.textContent.toLowerCase().includes(term) ? '' : 'none';
             });
         }
 
-        function downloadWatchlist() {
-            const content = document.getElementById('watchlist-content').textContent;
-            if (!content) return;
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([content], {type: 'text/plain'}));
-            a.download = 'watchlist.txt';
-            a.click();
+        async function refreshLivePrices() {
+            if (!rows.length) return alert("Load a playbook first");
+            const tickers = [...new Set(rows.map(r => (r.Ticker || r.Symbol || '').trim()).filter(Boolean))];
+            if (!tickers.length) return;
+
+            const priceMap = {};
+            for (const t of tickers) {
+                try {
+                    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${t}?interval=1m&range=1d`);
+                    const json = await res.json();
+                    const price = json?.chart?.result?.[0]?.meta?.regularMarketPrice;
+                    if (price) priceMap[t] = price;
+                } catch(e){}
+            }
+
+            // Add or update Current Price column in table
+            const body = document.getElementById('body');
+            Array.from(body.rows).forEach(tr => {
+                const tickerCell = tr.cells[columns.findIndex(c => ['Ticker','Symbol','ticker','symbol'].includes(c.toLowerCase()))];
+                if (!tickerCell) return;
+                const ticker = tickerCell.textContent.trim();
+                const price = priceMap[ticker];
+                if (!price) return;
+
+                // Find or create Current Price cell
+                let priceIdx = columns.findIndex(c => c.toLowerCase() === 'current price');
+                if (priceIdx === -1) {
+                    // Add header if missing
+                    const newTh = document.createElement('th');
+                    newTh.textContent = 'Current Price';
+                    document.getElementById('head').firstChild.appendChild(newTh);
+                    columns.push('Current Price');
+                    priceIdx = columns.length - 1;
+                }
+
+                // Add/update cell
+                while (tr.cells.length <= priceIdx) {
+                    const newTd = document.createElement('td');
+                    tr.appendChild(newTd);
+                }
+                tr.cells[priceIdx].textContent = price;
+                tr.cells[priceIdx].className = 'px-4 py-2 text-sm font-medium text-emerald-400';
+            });
         }
 
         function init() {
-            const today = getTodayDate();
-            document.getElementById('date-input').value = today;
-            setTimeout(() => loadPlaybook(), 700);
+            document.getElementById('date').value = getToday();
+            setTimeout(() => loadPlaybook(), 600);
         }
-
         window.onload = init;
     </script>
 </body>
