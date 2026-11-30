@@ -110,11 +110,24 @@
             rows.forEach((row, rowIndex) => {
                 const tr = document.createElement('tr');
                 tr.dataset.rowIndex = rowIndex;
+
                 columns.forEach(col => {
                     const td = document.createElement('td');
                     td.className = 'px-4 py-2 text-sm whitespace-nowrap';
                     const val = row[col] || '';
-                    td.textContent = val;
+
+                    // Make the Link column clickable
+                    if (col.toLowerCase() === 'link' && val.startsWith('http')) {
+                        const a = document.createElement('a');
+                        a.href = val;
+                        a.target = '_blank';
+                        a.rel = 'noopener';
+                        a.textContent = 'View';
+                        a.className = 'text-emerald-400 hover:underline';
+                        td.appendChild(a);
+                    } else {
+                        td.textContent = val;
+                    }
 
                     const lc = col.toLowerCase();
                     if (['ticker','symbol'].includes(lc)) td.className += ' font-bold text-emerald-400';
@@ -129,6 +142,7 @@
                     }
                     tr.appendChild(td);
                 });
+
                 body.appendChild(tr);
             });
         }
@@ -145,7 +159,6 @@
             });
             document.getElementById('s-inplay').textContent = inPlay || '--';
 
-            // Simple avg R:R if possible
             let rrs = [];
             rows.forEach(r => {
                 const e = parseFloat(r.Entry || r.entry);
@@ -193,7 +206,6 @@
                 } catch(e){}
             }
 
-            // Add or update Current Price column in table
             const body = document.getElementById('body');
             Array.from(body.rows).forEach(tr => {
                 const tickerCell = tr.cells[columns.findIndex(c => ['Ticker','Symbol','ticker','symbol'].includes(c.toLowerCase()))];
@@ -202,10 +214,8 @@
                 const price = priceMap[ticker];
                 if (!price) return;
 
-                // Find or create Current Price cell
                 let priceIdx = columns.findIndex(c => c.toLowerCase() === 'current price');
                 if (priceIdx === -1) {
-                    // Add header if missing
                     const newTh = document.createElement('th');
                     newTh.textContent = 'Current Price';
                     document.getElementById('head').firstChild.appendChild(newTh);
@@ -213,7 +223,6 @@
                     priceIdx = columns.length - 1;
                 }
 
-                // Add/update cell
                 while (tr.cells.length <= priceIdx) {
                     const newTd = document.createElement('td');
                     tr.appendChild(newTd);
